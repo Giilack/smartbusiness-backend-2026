@@ -16,20 +16,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.text.Normalizer;
+import com.smartbusiness.ia.infrastructure.gemini.GeminiClient;
+import com.smartbusiness.shared.domain.exceptions.DatoInvalidoException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-/**
- * Asistente del negocio. Por ahora responde con reglas: identifica el tema de
- * la pregunta (reposición, ventas o demanda) y arma la respuesta en lenguaje
- * claro con las alertas y las ventas registradas.
- *
- * TODO (fase C): reemplazar handle(ConsultarAsistenteQuery) por una llamada a un modelo de
- * lenguaje usando construirContextoNegocio() + la pregunta del usuario.
- */
+/** Asistente Gemini con contexto aislado por negocio activo. */
 @Service
 @Transactional(readOnly = true)
 public class AsistenteIAQueryServiceImpl implements AsistenteIAQueryService {
@@ -39,16 +33,20 @@ public class AsistenteIAQueryServiceImpl implements AsistenteIAQueryService {
     private final DeteccionAnomaliaQueryService deteccionAnomaliaQueryService;
 
     private final VentaRepository ventaRepository;
+    private final GeminiClient geminiClient;
+    private final ContextoEmpresarialService contextoEmpresarial;
 
     public AsistenteIAQueryServiceImpl(RecomendacionQueryService recomendacionQueryService,
             DeteccionAnomaliaQueryService deteccionAnomaliaQueryService,
-            VentaRepository ventaRepository) {
+            VentaRepository ventaRepository, GeminiClient geminiClient,
+            ContextoEmpresarialService contextoEmpresarial) {
         this.recomendacionQueryService = recomendacionQueryService;
         this.deteccionAnomaliaQueryService = deteccionAnomaliaQueryService;
         this.ventaRepository = ventaRepository;
+        this.geminiClient = geminiClient;
+        this.contextoEmpresarial = contextoEmpresarial;
     }
 
-    private enum Tema { REPOSICION, VENTAS, DEMANDA, GENERAL }
 
     public String construirContextoNegocio() {
         List<AlertaStock> alertasStock = recomendacionQueryService.handle(new ObtenerAlertasStockQuery());
@@ -58,7 +56,7 @@ public class AsistenteIAQueryServiceImpl implements AsistenteIAQueryService {
 
         if (!alertasStock.isEmpty()) {
             contexto.append("Alertas de stock:\n");
-            contexto.append(alertasStock.stream()
+            contexto.append(alertasStock.stream().limit(100)
                     .map(a -> String.format("- %s: stock %d, %.1f días restantes estimados (%s)",
                             a.getNombreProducto(), a.getStockActual(), a.getDiasRestantesEstimados(), a.getNivel()))
                     .collect(Collectors.joining("\n")));
@@ -67,7 +65,7 @@ public class AsistenteIAQueryServiceImpl implements AsistenteIAQueryService {
 
         if (!alertasDemanda.isEmpty()) {
             contexto.append("Cambios de demanda detectados:\n");
-            contexto.append(alertasDemanda.stream()
+            contexto.append(alertasDemanda.stream().limit(100)
                     .map(a -> String.format("- %s: variación %.1f%% (%s)",
                             a.getNombreProducto(), a.getVariacionPorcentual(), a.getTipo()))
                     .collect(Collectors.joining("\n")));
@@ -78,46 +76,18 @@ public class AsistenteIAQueryServiceImpl implements AsistenteIAQueryService {
 
     @Override
     public String handle(ConsultarAsistenteQuery query) {
-        String preguntaUsuario = query.pregunta();
-        return switch (detectarTema(preguntaUsuario)) {
-            case REPOSICION -> responderReposicion();
-            case VENTAS -> responderVentas();
-            case DEMANDA -> responderDemanda();
-            case GENERAL -> responderReposicion() + "\n\n" + responderVentas();
-        };
-    }
-
-    private Tema detectarTema(String pregunta) {
-        String q = Normalizer.normalize(pregunta == null ? "" : pregunta, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .toLowerCase(Locale.ROOT);
-        if (q.matches(".*(agot|reabast|repon|repos|quiebre|stock|comprar|falta).*")) {
-            return Tema.REPOSICION;
+        String pregunta = query.pregunta();
+        if (pregunta == null || pregunta.isBlank() || pregunta.length() > 2000) {
+            throw new DatoInvalidoException("Escribe una pregunta de entre 1 y 2000 caracteres.");
         }
-        if (q.matches(".*(demanda|rota|tendencia|menos|mas vendid|vende mas|venden mas|bajaron|subieron).*")) {
-            return Tema.DEMANDA;
+        if (TenantContext.getNegocioActual() == null) {
+            throw new AccesoNoAutorizadoException("Selecciona un negocio activo para consultar al asistente.");
         }
-        if (q.matches(".*(venta|vend|ingres|gan|semana|caja|cobr).*")) {
-            return Tema.VENTAS;
-        }
-        return Tema.GENERAL;
-    }
-
-    private String responderReposicion() {
-        List<AlertaStock> alertas = recomendacionQueryService.handle(new ObtenerAlertasStockQuery());
-        if (alertas.isEmpty()) {
-            return "Por ahora ningún producto está en riesgo de agotarse: con el ritmo de ventas de las últimas dos semanas, todos tienen stock para más de 5 días.";
-        }
-        StringBuilder r = new StringBuilder(alertas.size() == 1
-                ? "Hay 1 producto que conviene reponer pronto:\n"
-                : "Hay " + alertas.size() + " productos que conviene reponer pronto:\n");
-        alertas.stream()
-                .sorted((a, b) -> Double.compare(a.getDiasRestantesEstimados(), b.getDiasRestantesEstimados()))
-                .forEach(a -> r.append(String.format(Locale.ROOT, "• %s: quedan %d unidades, alcanzan para unos %.1f días%s.%n",
-                        a.getNombreProducto(), a.getStockActual(), a.getDiasRestantesEstimados(),
-                        "CRITICO".equals(a.getNivel()) ? " (urgente)" : "")));
-        r.append("Los marcados como urgentes podrían agotarse en menos de 2 días.");
-        return r.toString();
+        String contexto = "Fecha de consulta: " + LocalDateTime.now() + "\n"
+                + contextoEmpresarial.construir(TenantContext.getNegocioActual()) + "\n"
+                + responderVentas() + "\n" + construirContextoNegocio()
+                + "\nSe muestran como máximo 100 alertas de cada tipo. La ausencia de alertas no garantiza stock de todos los productos.";
+        return geminiClient.responder(pregunta.trim(), contexto);
     }
 
     private String responderVentas() {
@@ -138,19 +108,6 @@ public class AsistenteIAQueryServiceImpl implements AsistenteIAQueryService {
             r.append(String.format(Locale.ROOT, " La semana anterior fueron %d ventas por S/ %.2f, es decir, %s %.0f %%.",
                     anterior.size(), totalAnterior, variacion >= 0 ? "un aumento de" : "una disminución de", Math.abs(variacion)));
         }
-        return r.toString();
-    }
-
-    private String responderDemanda() {
-        List<AlertaDemanda> alertas = deteccionAnomaliaQueryService.handle(new ObtenerAlertasDemandaQuery());
-        if (alertas.isEmpty()) {
-            return "No hay cambios fuertes de demanda: ningún producto varió 30 % o más entre esta semana y la anterior.";
-        }
-        StringBuilder r = new StringBuilder("Estos productos cambiaron su demanda respecto de la semana anterior:\n");
-        alertas.forEach(a -> r.append(String.format(Locale.ROOT, "• %s: %s, de %d a %d unidades (%+.0f %%).%n",
-                a.getNombreProducto(), "ALTA_DEMANDA".equals(a.getTipo()) ? "se vende más" : "se vende menos",
-                a.getUnidadesSemanaAnterior(), a.getUnidadesSemanaActual(), a.getVariacionPorcentual())));
-        r.append("Revisa si conviene ajustar las compras de estos productos.");
         return r.toString();
     }
 

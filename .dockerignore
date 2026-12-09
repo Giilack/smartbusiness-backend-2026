@@ -1,0 +1,9 @@
+**
+!pom.xml
+!src/
+!src/**
+src/test/
+**/.env*
+**/*.key
+**/*.pem
+**/*credentials*

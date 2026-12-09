@@ -17,6 +17,12 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(com.smartbusiness.ia.infrastructure.gemini.GeminiException.class)
+    public ResponseEntity<Map<String, Object>> handleGemini(
+            com.smartbusiness.ia.infrastructure.gemini.GeminiException ex) {
+        return construirRespuesta(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ResourceNotFoundException.class)
