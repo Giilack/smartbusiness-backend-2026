@@ -4,6 +4,7 @@ import com.smartbusiness.catalogo.domain.model.aggregates.Producto;
 import com.smartbusiness.catalogo.domain.model.commands.ActualizarProductoCommand;
 import com.smartbusiness.catalogo.domain.model.commands.CrearProductoCommand;
 import com.smartbusiness.catalogo.domain.model.commands.EliminarProductoCommand;
+import com.smartbusiness.catalogo.domain.model.commands.ReactivarProductoCommand;
 import com.smartbusiness.catalogo.domain.services.ProductoCommandService;
 import com.smartbusiness.catalogo.infrastructure.persistence.jpa.repositories.ProductoRepository;
 import com.smartbusiness.negocio.domain.model.valueobjects.RolNegocio;
@@ -75,6 +76,15 @@ public class ProductoCommandServiceImpl implements ProductoCommandService {
         productoRepository.save(producto);
     }
 
+    @Override
+    @Transactional
+    public Producto handle(ReactivarProductoCommand command) {
+        validarEsDueno();
+        Producto producto = buscarYValidarPertenencia(command.idProducto());
+        producto.setActivo(true);
+        return productoRepository.save(producto);
+    }
+
     private Producto buscarYValidarPertenencia(Long idProducto) {
         Long idNegocio = obtenerNegocioActivo();
         Producto producto = productoRepository.findById(idProducto)
@@ -90,7 +100,7 @@ public class ProductoCommandServiceImpl implements ProductoCommandService {
     // crear, editar y desactivar productos queda reservado al dueño.
     private void validarEsDueno() {
         if (TenantContext.getRolActual() != RolNegocio.DUENO) {
-            throw new AccesoNoAutorizadoException("Solo el dueño del negocio puede crear, editar o desactivar productos");
+            throw new AccesoNoAutorizadoException("Solo el dueño del negocio puede crear, editar, desactivar o reactivar productos");
         }
     }
 

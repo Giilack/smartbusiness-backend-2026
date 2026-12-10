@@ -11,9 +11,12 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     List<Producto> findByIdNegocioAndActivoTrue(Long idNegocio);
 
+    List<Producto> findByIdNegocioAndActivoFalse(Long idNegocio);
+
     List<Producto> findByIdNegocioAndCategoria(Long idNegocio, String categoria);
 
-    @Query("SELECT p FROM Producto p WHERE p.idNegocio = :idNegocio AND p.stockActual <= p.stockMinimo")
+    // Solo productos activos: un producto desactivado no debe aparecer como "stock bajo".
+    @Query("SELECT p FROM Producto p WHERE p.idNegocio = :idNegocio AND p.activo = true AND p.stockActual <= p.stockMinimo")
     List<Producto> findConStockBajo(@Param("idNegocio") Long idNegocio);
 
     List<Producto> findByIdNegocioAndNombreContainingIgnoreCase(Long idNegocio, String nombre);

@@ -63,6 +63,11 @@ public class VentaCommandServiceImpl implements VentaCommandService {
                 throw new AccesoNoAutorizadoException("El producto no pertenece al negocio activo");
             }
 
+            if (!Boolean.TRUE.equals(producto.getActivo())) {
+                throw new ReglaNegocioException("El producto \"" + producto.getNombre()
+                        + "\" está desactivado. Reactívalo desde Productos para poder venderlo.");
+            }
+
             if (producto.getStockActual() < item.cantidad()) {
                 throw new ReglaNegocioException(
                         "Stock insuficiente para el producto: " + producto.getNombre());
