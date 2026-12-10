@@ -4,6 +4,7 @@ import com.smartbusiness.catalogo.domain.model.aggregates.Producto;
 import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductoPorIdQuery;
 import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductosActivosQuery;
 import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductosConStockBajoQuery;
+import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductosInactivosQuery;
 
 import java.util.List;
 
@@ -15,4 +16,6 @@ public interface ProductoQueryService {
     Producto handle(ObtenerProductoPorIdQuery query);
 
     List<Producto> handle(ObtenerProductosConStockBajoQuery query);
+
+    List<Producto> handle(ObtenerProductosInactivosQuery query);
 }

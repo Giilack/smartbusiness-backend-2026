@@ -4,6 +4,7 @@ import com.smartbusiness.catalogo.domain.model.aggregates.Producto;
 import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductoPorIdQuery;
 import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductosActivosQuery;
 import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductosConStockBajoQuery;
+import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductosInactivosQuery;
 import com.smartbusiness.catalogo.domain.services.ProductoQueryService;
 import com.smartbusiness.catalogo.infrastructure.persistence.jpa.repositories.ProductoRepository;
 import com.smartbusiness.shared.domain.exceptions.AccesoNoAutorizadoException;
@@ -46,6 +47,12 @@ public class ProductoQueryServiceImpl implements ProductoQueryService {
     public List<Producto> handle(ObtenerProductosConStockBajoQuery query) {
         Long idNegocio = obtenerNegocioActivo();
         return productoRepository.findConStockBajo(idNegocio);
+    }
+
+    @Override
+    public List<Producto> handle(ObtenerProductosInactivosQuery query) {
+        Long idNegocio = obtenerNegocioActivo();
+        return productoRepository.findByIdNegocioAndActivoFalse(idNegocio);
     }
 
     private Long obtenerNegocioActivo() {

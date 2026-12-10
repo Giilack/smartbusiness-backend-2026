@@ -1,8 +1,10 @@
 package com.smartbusiness.inventario.interfaces.rest;
 
+import com.smartbusiness.inventario.domain.model.commands.CorregirMotivoMovimientoCommand;
 import com.smartbusiness.inventario.domain.model.queries.ObtenerHistorialMovimientosQuery;
 import com.smartbusiness.inventario.domain.services.MovimientoInventarioCommandService;
 import com.smartbusiness.inventario.domain.services.MovimientoInventarioQueryService;
+import com.smartbusiness.inventario.interfaces.rest.resources.MotivoRequest;
 import com.smartbusiness.inventario.interfaces.rest.resources.MovimientoRequest;
 import com.smartbusiness.inventario.interfaces.rest.resources.MovimientoResponse;
 import com.smartbusiness.inventario.interfaces.rest.transform.MovimientoResponseFromEntityAssembler;
@@ -31,6 +33,14 @@ public class InventarioController {
     public ResponseEntity<MovimientoResponse> registrarMovimiento(@Valid @RequestBody MovimientoRequest request) {
         var movimiento = commandService.handle(RegistrarMovimientoCommandFromRequestAssembler.toCommand(request));
         return ResponseEntity.status(HttpStatus.CREATED).body(MovimientoResponseFromEntityAssembler.toResponse(movimiento));
+    }
+
+    /** Corrige solo el motivo de un movimiento (queda marcado como «corregido»). */
+    @PutMapping("/movimientos/{idMovimiento}/motivo")
+    public ResponseEntity<MovimientoResponse> corregirMotivo(@PathVariable Long idMovimiento,
+                                                             @Valid @RequestBody MotivoRequest request) {
+        var movimiento = commandService.handle(new CorregirMotivoMovimientoCommand(idMovimiento, request.motivo()));
+        return ResponseEntity.ok(MovimientoResponseFromEntityAssembler.toResponse(movimiento));
     }
 
     @GetMapping("/movimientos/producto/{idProducto}")

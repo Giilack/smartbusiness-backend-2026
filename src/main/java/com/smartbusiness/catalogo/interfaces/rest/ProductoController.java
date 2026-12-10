@@ -1,9 +1,11 @@
 package com.smartbusiness.catalogo.interfaces.rest;
 
 import com.smartbusiness.catalogo.domain.model.commands.EliminarProductoCommand;
+import com.smartbusiness.catalogo.domain.model.commands.ReactivarProductoCommand;
 import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductoPorIdQuery;
 import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductosActivosQuery;
 import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductosConStockBajoQuery;
+import com.smartbusiness.catalogo.domain.model.queries.ObtenerProductosInactivosQuery;
 import com.smartbusiness.catalogo.domain.services.ProductoCommandService;
 import com.smartbusiness.catalogo.domain.services.ProductoQueryService;
 import com.smartbusiness.catalogo.interfaces.rest.resources.ProductoRequest;
@@ -64,6 +66,20 @@ public class ProductoController {
     public ResponseEntity<Void> eliminar(@PathVariable("id") Long idProducto) {
         productoCommandService.handle(new EliminarProductoCommand(idProducto));
         return ResponseEntity.noContent().build();
+    }
+
+    /** Productos desactivados: se muestran aparte para poder reactivarlos. */
+    @GetMapping("/inactivos")
+    public ResponseEntity<List<ProductoResponse>> listarInactivos() {
+        var productos = productoQueryService.handle(new ObtenerProductosInactivosQuery());
+        return ResponseEntity.ok(productos.stream().map(responseAssembler::toResponse).toList());
+    }
+
+    /** Deshace la desactivación: el producto vuelve al catálogo con su historial intacto. */
+    @PutMapping("/{id}/reactivar")
+    public ResponseEntity<ProductoResponse> reactivar(@PathVariable("id") Long idProducto) {
+        var producto = productoCommandService.handle(new ReactivarProductoCommand(idProducto));
+        return ResponseEntity.ok(responseAssembler.toResponse(producto));
     }
 
     @GetMapping("/stock-bajo")
