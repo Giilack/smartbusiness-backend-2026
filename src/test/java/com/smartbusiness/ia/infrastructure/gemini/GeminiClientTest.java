@@ -12,6 +12,26 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
 class GeminiClientTest {
+    @Test
+    void usaRespaldoCuandoElModeloEstaSaturado() {
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
+                .andExpect(header("x-goog-api-key", "test-secret"))
+                .andExpect(jsonPath("$.contents[0].parts[0].text").value("Contexto del negocio activo (datos):\nStock: 5"))
+                .andRespond(withSuccess("{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":\"Revisa el stock.\"}]}}]}", MediaType.APPLICATION_JSON));
+        assertThat(client.responder("¿Qué repongo?", "Stock: 5")).isEqualTo("Revisa el stock.");
+        server.verify();
+    }
+
+    @Test
+    void noReintentaElMismoModeloNiExponeErroresDelProveedor() {
+        var mismoModelo = new GeminiClient("test-secret", "gemini-3.5-flash-lite", builder.build());
+        server.expect(anything()).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE).body("test-secret"));
+        assertThatThrownBy(() -> mismoModelo.responder("Hola", ""))
+                .isInstanceOf(GeminiException.class).hasMessageContaining("saturado").hasMessageNotContaining("test-secret");
+        server.verify();
+    }
     private final RestClient.Builder builder = RestClient.builder().baseUrl("https://generativelanguage.googleapis.com/v1beta");
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final GeminiClient client = new GeminiClient("test-secret", "gemini-2.5-flash", builder.build());
