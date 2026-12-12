@@ -19,13 +19,13 @@ public class ProductoRequest {
     private String descripcion;
 
     @NotNull(message = "El precio de venta es obligatorio")
-    @PositiveOrZero
+    @PositiveOrZero(message = "El precio de venta no puede ser negativo")
     private BigDecimal precioVenta;
 
     private BigDecimal precioCompra;
 
-    @NotNull
-    @PositiveOrZero
+    @NotNull(message = "El stock actual es obligatorio")
+    @PositiveOrZero(message = "El stock actual no puede ser negativo")
     private Integer stockActual;
 
     private Integer stockMinimo;

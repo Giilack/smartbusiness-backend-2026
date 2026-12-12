@@ -10,14 +10,14 @@ import lombok.Setter;
 @Setter
 public class MovimientoRequest {
 
-    @NotNull
+    @NotNull(message = "Selecciona un producto")
     private Long idProducto;
 
-    @NotNull
+    @NotNull(message = "Selecciona el tipo de movimiento")
     private TipoMovimiento tipoMovimiento;
 
-    @NotNull
-    @Positive
+    @NotNull(message = "La cantidad es obligatoria")
+    @Positive(message = "La cantidad debe ser mayor que cero")
     private Integer cantidad;
 
     private String motivo;
