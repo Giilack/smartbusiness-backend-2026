@@ -9,10 +9,10 @@ import lombok.Setter;
 @Setter
 public class DetalleVentaRequest {
 
-    @NotNull
+    @NotNull(message = "Selecciona un producto")
     private Long idProducto;
 
-    @NotNull
-    @Positive
+    @NotNull(message = "La cantidad es obligatoria")
+    @Positive(message = "La cantidad debe ser mayor que cero")
     private Integer cantidad;
 }
