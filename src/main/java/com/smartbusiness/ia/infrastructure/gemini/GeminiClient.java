@@ -48,7 +48,7 @@ public class GeminiClient {
 
     public String responder(String pregunta, String contexto) {
         if (apiKey == null || apiKey.isBlank()) {
-            throw new GeminiException("El asistente no está configurado. Configura GEMINI_API_KEY en el servidor.");
+            throw new GeminiException("Sabi no está disponible por ahora. El resto del sistema funciona con normalidad.");
         }
         var body = Map.of(
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", """

@@ -1,38 +1,40 @@
+# Demostración gratuita en Render: servidor con base de datos en memoria y web estática.
+# La configuración de producción con MySQL está en render.produccion.yaml.
 services:
   - type: web
-    name: smartbusiness-api
+    name: smartbusiness-demo-api
     runtime: docker
     plan: free
+    branch: demo
     dockerfilePath: ./Dockerfile
-    autoDeployTrigger: off
+    healthCheckPath: /api/auth/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
-        value: prod
-      - key: SERVER_PORT
+        value: demo
+      - key: PORT
         value: 10000
       - key: JAVA_TOOL_OPTIONS
-        value: -Xms64m -Xmx224m -XX:MaxMetaspaceSize=144m -XX:+UseSerialGC -XX:ReservedCodeCacheSize=48m -Xss512k
-      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
-        value: 3
-      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
-        value: 0
-      - key: SPRING_JPA_OPEN_IN_VIEW
-        value: false
+        value: -Xms64m -Xmx224m -XX:MaxMetaspaceSize=144m -XX:+UseSerialGC -XX:ReservedCodeCacheSize=48m -Xss512k -Duser.timezone=America/Lima
       - key: JWT_SECRET
         generateValue: true
-      - key: DB_HOST
-        sync: false
-      - key: DB_PORT
-        sync: false
-      - key: DB_NAME
-        sync: false
-      - key: DB_USER
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
       - key: APP_CORS_ALLOWED_ORIGINS
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.1-flash-lite
+        value: https://smartbusiness-demo.onrender.com
+
+  - type: web
+    name: smartbusiness-demo
+    runtime: static
+    repo: https://github.com/Giilack/smartbusiness-frontend-2026
+    branch: demo
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist/smartbusiness-frontend/browser
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
